@@ -149,6 +149,18 @@ img, svg { max-width: 100%; }
 .stat.streak.off { color: var(--muted); }
 .stat.xp { color: var(--yellow-d); }
 .stat.goal { color: var(--blue-d); }
+.lang-sw {
+  display: inline-flex; flex: none;
+  border: 2px solid var(--border); border-radius: 10px; overflow: hidden;
+}
+.lang-sw button {
+  border: 0; background: var(--surface); color: var(--muted);
+  padding: 4px 7px; min-width: 32px;
+  font: inherit; font-weight: 900; font-size: 12px; letter-spacing: .5px; cursor: pointer;
+}
+.lang-sw button + button { border-left: 2px solid var(--border); }
+.lang-sw button.on { background: var(--blue-t); color: var(--blue-d); }
+.lang-sw button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 
 .view {
   max-width: 780px;
@@ -408,7 +420,7 @@ a.chip:hover { border-color: var(--blue); }
 .node:active .node-btn { transform: translateY(3px); box-shadow: 0 0 0 transparent; }
 .node.done .node-btn { --c: var(--yellow); color: #5a4300; }
 .node.next::before {
-  content: "START";
+  content: attr(data-badge);
   position: absolute; top: -30px; left: 50%;
   transform: translateX(-50%);
   background: var(--surface);
@@ -416,7 +428,7 @@ a.chip:hover { border-color: var(--blue); }
   border: 2px solid var(--border);
   padding: 3px 10px;
   border-radius: 10px;
-  font-weight: 900; font-size: 12px; letter-spacing: 1px;
+  font-weight: 900; font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
   animation: bob 1.4s ease-in-out infinite;
   white-space: nowrap;
 }

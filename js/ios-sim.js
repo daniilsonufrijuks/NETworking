@@ -5,6 +5,7 @@ NET.arcade.custom = NET.arcade.custom || {};
 (() => {
   "use strict";
 
+  const tr = NET.t;
   const fresh = () => ({
     hostname: "Switch",
     console: { pw: null, login: false },
@@ -15,22 +16,29 @@ NET.arcade.custom = NET.arcade.custom || {};
   });
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
+  const then = ` ${tr("then")} `;
   const MISSIONS = [
-    { t: "Enter privileged EXEC mode", hint: "enable", ok: (s) => s.mode === "priv" },
-    { t: "Enter global configuration mode", hint: "configure terminal", ok: (s) => s.mode === "config" },
-    { t: "Rename the switch to SW-Floor1", hint: "hostname SW-Floor1", ok: (s) => s.run.hostname.toLowerCase() === "sw-floor1" },
-    { t: "Enter console line configuration", hint: "line console 0", ok: (s) => s.mode === "line" && s.line === "console" },
-    { t: "Set the console password to cisco and require login", hint: "password cisco   then   login", ok: (s) => s.run.console.pw === "cisco" && s.run.console.login },
-    { t: "Go back to global configuration mode", hint: "exit", ok: (s) => s.mode === "config" },
-    { t: "Protect privileged mode with the secret class", hint: "enable secret class", ok: (s) => s.run.secret === "class" },
-    { t: "Set password cisco + login on the virtual terminal lines 0-15", hint: "line vty 0 15   then   password cisco   then   login", ok: (s) => s.run.vty.pw === "cisco" && s.run.vty.login },
-    { t: "Encrypt all plain-text passwords", hint: "service password-encryption   (works from global config)", ok: (s) => s.run.encrypt },
-    { t: "Return to privileged EXEC mode", hint: "end", ok: (s) => s.mode === "priv" },
-    { t: "Save the configuration so it survives a reboot", hint: "copy running-config startup-config", ok: (s) => s.saved && JSON.stringify(s.run) === JSON.stringify(s.startup) }
+    { t: tr("Enter privileged EXEC mode"), hint: "enable", ok: (s) => s.mode === "priv" },
+    { t: tr("Enter global configuration mode"), hint: "configure terminal", ok: (s) => s.mode === "config" },
+    { t: tr("Rename the switch to SW-Floor1"), hint: "hostname SW-Floor1", ok: (s) => s.run.hostname.toLowerCase() === "sw-floor1" },
+    { t: tr("Enter console line configuration"), hint: "line console 0", ok: (s) => s.mode === "line" && s.line === "console" },
+    { t: tr("Set the console password to cisco and require login"), hint: `password cisco  ${then}  login`, ok: (s) => s.run.console.pw === "cisco" && s.run.console.login },
+    { t: tr("Go back to global configuration mode"), hint: "exit", ok: (s) => s.mode === "config" },
+    { t: tr("Protect privileged mode with the secret class"), hint: "enable secret class", ok: (s) => s.run.secret === "class" },
+    { t: tr("Set password cisco + login on the virtual terminal lines 0-15"), hint: `line vty 0 15  ${then}  password cisco  ${then}  login`, ok: (s) => s.run.vty.pw === "cisco" && s.run.vty.login },
+    { t: tr("Encrypt all plain-text passwords"), hint: `service password-encryption   ${tr("(works from global config)")}`, ok: (s) => s.run.encrypt },
+    { t: tr("Return to privileged EXEC mode"), hint: "end", ok: (s) => s.mode === "priv" },
+    { t: tr("Save the configuration so it survives a reboot"), hint: "copy running-config startup-config", ok: (s) => s.saved && JSON.stringify(s.run) === JSON.stringify(s.startup) }
   ];
 
   const SUFFIX = { user: ">", priv: "#", config: "(config)#", line: "(config-line)#", if: "(config-if)#" };
-  const MODE_NAME = { user: "user EXEC", priv: "privileged EXEC", config: "global configuration", line: "line configuration", if: "interface configuration" };
+  const MODE_NAME = {
+    user: tr("user EXEC"),
+    priv: tr("privileged EXEC"),
+    config: tr("global configuration"),
+    line: tr("line configuration"),
+    if: tr("interface configuration")
+  };
   const fakeHash = (s) => {
     let h = 7;
     for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -92,31 +100,31 @@ NET.arcade.custom = NET.arcade.custom || {};
       { k: ["reload"], m: ["priv"], run: () => {
         s.run = clone(s.startup);
         s.mode = "user";
-        return { cls: "tip", text: "Reloading...\n\nrunning-config was replaced with startup-config. Anything you didn't save is gone!" };
+        return { cls: "tip", text: `Reloading...\n\n${tr("running-config was replaced with startup-config. Anything you didn't save is gone!")}` };
       } },
       { k: ["exit"], m: ["user", "priv"], run: () => {
         s.mode = "user";
-        return "Session closed. Press Enter to log in again.";
+        return tr("Session closed. Press Enter to log in again.");
       } },
       // global config
       { k: ["hostname", "<word>"], m: ["config"], run: ([n]) => {
         if (!/^[A-Za-z][A-Za-z0-9-]{0,62}$/.test(n))
-          return { cls: "err", text: "% Hostname must start with a letter and use only letters, digits and dashes (no spaces)." };
+          return { cls: "err", text: tr("% Hostname must start with a letter and use only letters, digits and dashes (no spaces).") };
         s.run.hostname = n;
       } },
       { k: ["enable", "secret", "<word>"], m: ["config"], run: ([p]) => { s.run.secret = p; } },
-      { k: ["enable", "password", "<word>"], m: ["config"], run: () => ({ cls: "tip", text: "(Accepted, but 'enable secret' is the stronger, hashed option.)" }) },
+      { k: ["enable", "password", "<word>"], m: ["config"], run: () => ({ cls: "tip", text: tr("(Accepted, but 'enable secret' is the stronger, hashed option.)") }) },
       { k: ["service", "password-encryption"], m: ["config"], run: () => { s.run.encrypt = true; } },
       { k: ["no", "service", "password-encryption"], m: ["config"], run: () => { s.run.encrypt = false; } },
       { k: ["line", "console", "0"], m: ["config"], run: () => toConfigSub.line("console") },
       { k: ["line", "vty", "0", "<num>"], m: ["config"], run: ([n]) => {
-        if (+n !== 15 && +n !== 4) return { cls: "err", text: "% Use line vty 0 15 (all 16 lines) or line vty 0 4." };
+        if (+n !== 15 && +n !== 4) return { cls: "err", text: tr("% Use line vty 0 15 (all 16 lines) or line vty 0 4.") };
         toConfigSub.line("vty");
       } },
       { k: ["interface", "<rest>"], m: ["config"], run: ([n]) => {
         const name = n.toLowerCase().replace(/\s+/g, "");
         if (!/^(f|fa|fastethernet|g|gi|gigabitethernet)\d\/\d{1,2}$|^vlan\d+$/.test(name))
-          return { cls: "err", text: "% Try: interface fastethernet0/1, interface gigabitethernet0/1 or interface vlan 1" };
+          return { cls: "err", text: tr("% Try: interface fastethernet0/1, interface gigabitethernet0/1 or interface vlan 1") };
         s.iface = name;
         s.run.ifaces[name] = s.run.ifaces[name] || {};
         s.mode = "if";
@@ -197,7 +205,8 @@ NET.arcade.custom = NET.arcade.custom || {};
       if (h) return h.c.run(h.r.args);
       const elsewhere = ["user", "priv", "config", "line", "if"].find((m) => m !== s.mode && find(m, toks) && !find(m, toks).ambiguous);
       let text = `% Invalid input detected at '^' marker.`;
-      if (elsewhere) text += `\n{tip}Tip: that command works in ${MODE_NAME[elsewhere]} mode. You are in ${MODE_NAME[s.mode]} mode.`;
+      if (elsewhere)
+        text += `\n{tip}${tr("Tip: that command works in {a} mode. You are in {b} mode.", { a: MODE_NAME[elsewhere], b: MODE_NAME[s.mode] })}`;
       return { cls: "err", text };
     }
 
@@ -206,7 +215,7 @@ NET.arcade.custom = NET.arcade.custom || {};
       const list = C.filter((c) => c.m.includes(s.mode))
         .map((c) => c.k.join(" ").replace("<word>", "WORD").replace("<num>", "N").replace("<rest>", "NAME"))
         .filter((x) => !seen.has(x) && seen.add(x));
-      return `Commands in ${MODE_NAME[s.mode]} mode:\n  ${list.join("\n  ")}`;
+      return `${tr("Commands in {mode} mode:", { mode: MODE_NAME[s.mode] })}\n  ${list.join("\n  ")}`;
     }
 
     function complete(input) {
@@ -227,7 +236,7 @@ NET.arcade.custom = NET.arcade.custom || {};
     root.innerHTML = `
       <div class="game">
         <div class="lesson-top">
-          <button class="icon-btn" data-quit aria-label="Quit">${icon("close")}</button>
+          <button class="icon-btn" data-quit aria-label="${tr("Quit")}">${icon("close")}</button>
           <div class="progress"><i></i></div>
           <span class="pill" data-count></span>
         </div>
@@ -237,24 +246,24 @@ NET.arcade.custom = NET.arcade.custom || {};
               <div class="term" data-term>
                 <div class="term-out" data-out></div>
                 <div class="term-line"><span class="prompt-txt" data-prompt></span><input class="term-in" data-in
-                  autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="Command"></div>
+                  autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="${tr("Command")}"></div>
               </div>
               <div class="quick-cmds" style="margin-top:10px">
                 ${["?", "enable", "conf t", "exit", "end", "show run", "show start", "reload"].map((c) => `<button data-q="${c}">${c}</button>`).join("")}
               </div>
             </div>
             <aside class="card missions">
-              <h3>Missions</h3>
+              <h3>${tr("Missions")}</h3>
               <ol data-missions></ol>
-              <button class="btn btn-ghost btn-sm btn-block" style="margin-top:12px" data-hint>Show hint</button>
+              <button class="btn btn-ghost btn-sm btn-block" style="margin-top:12px" data-hint>${tr("Show hint")}</button>
               <div class="hint-box" data-hintbox hidden></div>
               <div class="mode-map">
-                <strong style="margin-top:6px">Mode map</strong>
-                <span><code>Switch&gt;</code> user · <code>enable</code> ↓ · <code>disable</code> ↑</span>
-                <span><code>Switch#</code> privileged · <code>configure terminal</code> ↓</span>
-                <span><code>(config)#</code> global · <code>line …</code> / <code>interface …</code> ↓</span>
-                <span><code>exit</code> one step back · <code>end</code> straight to #</span>
-                <span>Tab completes, ↑/↓ for history, abbreviations like <code>conf t</code> work.</span>
+                <strong style="margin-top:6px">${tr("Mode map")}</strong>
+                <span><code>Switch&gt;</code> ${tr("user")} · <code>enable</code> ↓ · <code>disable</code> ↑</span>
+                <span><code>Switch#</code> ${tr("privileged")} · <code>configure terminal</code> ↓</span>
+                <span><code>(config)#</code> ${tr("global")} · <code>line …</code> / <code>interface …</code> ↓</span>
+                <span><code>exit</code> ${tr("one step back")} · <code>end</code> ${tr("straight to #")}</span>
+                <span>${tr("Tab completes, ↑/↓ for history, abbreviations like {cmd} work.", { cmd: "<code>conf t</code>" })}</span>
               </div>
             </aside>
           </div>
@@ -302,12 +311,12 @@ NET.arcade.custom = NET.arcade.custom || {};
         api.sound(s.mission === MISSIONS.length ? "win" : "ok");
         renderMissions();
         if (s.mission === MISSIONS.length) {
-          print("\n*** All missions complete! The switch is named, secured, encrypted and saved. ***\n", "ok");
+          print(`\n*** ${tr("All missions complete! The switch is named, secured, encrypted and saved.")} ***\n`, "ok");
           if (!s.won) {
             s.won = true;
             api.setBest("ios", 1);
             api.addXp(50);
-            print("+50 XP. Keep experimenting: try 'reload' before and after saving to see the difference.", "ok");
+            print(`+50 XP. ${tr("Keep experimenting: try 'reload' before and after saving to see the difference.")}`, "ok");
           }
         }
       }
@@ -361,10 +370,10 @@ NET.arcade.custom = NET.arcade.custom || {};
     root.querySelector("[data-hint]").onclick = () => {
       const m = MISSIONS[s.mission];
       hintBox.hidden = false;
-      hintBox.textContent = m ? m.hint : "All done! Try 'show running-config' or 'reload'.";
+      hintBox.textContent = m ? m.hint : tr("All done! Try 'show running-config' or 'reload'.");
     };
 
-    print("NetLingo IOS simulator: a Cisco Catalyst switch with a factory configuration.\nType ? for available commands. Complete the missions on the right.\n", "tip");
+    print(`${tr("NetLingo IOS simulator: a Cisco Catalyst switch with a factory configuration.")}\n${tr("Type ? for available commands. Complete the missions on the right.")}\n`, "tip");
     promptEl.textContent = prompt();
     renderMissions();
     if (matchMedia("(pointer: fine)").matches) input.focus();

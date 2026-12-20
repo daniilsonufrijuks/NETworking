@@ -5,6 +5,8 @@
      Data
      ====================================================================== */
   const NET = window.NET;
+  const tr = NET.t;
+  NET.localize();
   const TOPICS = [...NET.topics].sort((a, b) => a.num - b.num);
   const T = Object.fromEntries(TOPICS.map((t) => [t.id, t]));
   TOPICS.forEach((t) =>
@@ -95,7 +97,7 @@
     mistakes: [],
     arcade: {},
     exams: [],
-    settings: { theme: "auto", sound: true, lv: true }
+    settings: { theme: "auto", sound: true, lv: true, lang: NET.lang }
   });
   const Store = {
     s: defaults(),
@@ -123,7 +125,7 @@
   const starCount = (best) => (best >= 100 ? 3 : best >= 80 ? 2 : best >= 50 ? 1 : 0);
   const starsHtml = (best) => {
     const n = starCount(best);
-    return `<span class="stars" aria-label="${n} of 3 stars">${"<b>★</b>".repeat(n)}${"★".repeat(3 - n)}</span>`;
+    return `<span class="stars" aria-label="${tr("{n} of 3 stars", { n })}">${"<b>★</b>".repeat(n)}${"★".repeat(3 - n)}</span>`;
   };
   const streakNow = () => {
     const s = Store.s;
@@ -155,7 +157,7 @@
     }
     Store.save();
     renderStats();
-    if (before < s.goal && s.dayXp >= s.goal) setTimeout(() => toast("Daily goal reached! Keep the streak alive."), 600);
+    if (before < s.goal && s.dayXp >= s.goal) setTimeout(() => toast(tr("Daily goal reached! Keep the streak alive.")), 600);
   }
   function addMistake(id) {
     const m = Store.s.mistakes;
@@ -206,19 +208,36 @@
      Shell
      ====================================================================== */
   const NAV = [
-    ["#/", "learn", "Learn"],
-    ["#/map", "map", "Map"],
-    ["#/arcade", "arcade", "Arcade"],
-    ["#/exam", "exam", "Exam"],
-    ["#/me", "me", "Me"]
+    ["#/", "learn", tr("Learn")],
+    ["#/map", "map", tr("Map")],
+    ["#/arcade", "arcade", tr("Arcade")],
+    ["#/exam", "exam", tr("Exam")],
+    ["#/me", "me", tr("Me")]
   ];
   const brandHtml = `<a class="brand" href="#/"><span class="brand-mark">${icon("logo", "nav-icon")}</span>NetLingo</a>`;
+  const LANG_NAMES = { en: "English", lv: "Latviešu" };
+  const langSwitch = (cls = "") =>
+    `<div class="lang-sw ${cls}" role="group" aria-label="${tr("Language")}">${NET.langs
+      .map((l) => `<button data-lang="${l}" class="${l === NET.lang ? "on" : ""}" title="${LANG_NAMES[l]}" aria-pressed="${l === NET.lang}">${l.toUpperCase()}</button>`)
+      .join("")}</div>`;
+
+  function setLang(l) {
+    if (l === NET.lang || !NET.langs.includes(l)) return;
+    Store.s.settings.lang = l;
+    Store.save();
+    const url = new URL(location.href);
+    if (url.searchParams.has("lang")) {
+      url.searchParams.delete("lang");
+      location.replace(url.href);
+    } else location.reload();
+  }
 
   function renderShell() {
     $("#sidebar").innerHTML = `${brandHtml}
       <nav>${NAV.map(([h, i, l]) => `<a href="${h}" data-nav="${h}">${icon(i)}<span>${l}</span></a>`).join("")}</nav>
-      <div class="side-foot">Built from the networking exam outline. Watch the matching
-        <a href="${NET.channel}" target="_blank" rel="noopener">PowerCert</a> videos for each topic.</div>`;
+      <div class="side-foot">${tr("Built from the networking exam outline. Watch the matching {link} videos for each topic.", {
+        link: `<a href="${NET.channel}" target="_blank" rel="noopener">PowerCert</a>`
+      })}</div>`;
     $("#tabbar").innerHTML = NAV.map(
       ([h, i, l]) => `<a href="${h}" data-nav="${h}">${icon(i)}<span>${l}</span></a>`
     ).join("");
@@ -229,9 +248,10 @@
     const st = streakNow();
     $("#topbar").innerHTML = `${brandHtml}
       <div class="stats">
-        <a class="stat streak ${st ? "" : "off"}" href="#/me" title="Day streak">${icon("flame")}<span>${st}</span></a>
-        <a class="stat xp" href="#/me" title="Total XP">${icon("bolt")}<span>${s.xp}</span></a>
-        <a class="stat goal" href="#/me" title="Daily goal">${icon("target")}<span>${Math.min(dayXp(), s.goal)}/${s.goal}</span></a>
+        <a class="stat streak ${st ? "" : "off"}" href="#/me" title="${tr("Day streak")}">${icon("flame")}<span>${st}</span></a>
+        <a class="stat xp" href="#/me" title="${tr("Total XP")}">${icon("bolt")}<span>${s.xp}</span></a>
+        <a class="stat goal" href="#/me" title="${tr("Daily goal")}">${icon("target")}<span>${Math.min(dayXp(), s.goal)}/${s.goal}</span></a>
+        ${langSwitch()}
       </div>`;
   }
 
@@ -321,19 +341,19 @@
         <div class="hello-top">
           <div class="goal-ring" style="--p:${goalPct}"><span>${goalPct}%</span></div>
           <div>
-            <span class="kicker">Daily goal · ${Math.min(dayXp(), s.goal)}/${s.goal} XP</span>
-            <h1>${mastered ? `${mastered}/${TOPICS.length} topics mastered` : "Learn networking, one bite at a time"}</h1>
+            <span class="kicker">${tr("Daily goal")} · ${Math.min(dayXp(), s.goal)}/${s.goal} XP</span>
+            <h1>${mastered ? tr("{n}/{total} topics mastered", { n: mastered, total: TOPICS.length }) : tr("Learn networking, one bite at a time")}</h1>
           </div>
         </div>
         <div class="row">
-          <a class="btn" href="#/lesson/${next.id}">${prog(next.id).runs ? "Continue" : "Start"}: ${esc(next.title)}</a>
+          <a class="btn" href="#/lesson/${next.id}">${prog(next.id).runs ? tr("Continue") : tr("Start")}: ${esc(next.title)}</a>
         </div>
       </section>
 
       <div class="quick-grid" style="margin-top:12px">
-        <a class="card quick" href="#/map"><strong>Network map</strong><span>See where every topic sits in OSI / TCP-IP</span></a>
-        <a class="card quick" href="#/review"><strong>Fix mistakes (${s.mistakes.length})</strong><span>Practice questions you got wrong</span></a>
-        <a class="card quick" href="#/arcade"><strong>Arcade</strong><span>Binary, ports, IPv6, switch &amp; IOS games</span></a>
+        <a class="card quick" href="#/map"><strong>${tr("Network map")}</strong><span>${tr("See where every topic sits in OSI / TCP-IP")}</span></a>
+        <a class="card quick" href="#/review"><strong>${tr("Fix mistakes")} (${s.mistakes.length})</strong><span>${tr("Practice questions you got wrong")}</span></a>
+        <a class="card quick" href="#/arcade"><strong>${tr("Arcade")}</strong><span>${tr("Binary, ports, IPv6, switch & IOS games")}</span></a>
       </div>`;
 
     NET.units.forEach((u, ui) => {
@@ -343,10 +363,10 @@
         <section class="unit">
           <header class="unit-head" style="--u:${UNIT_COLORS[ui % UNIT_COLORS.length]}">
             <div>
-              <small>Unit ${ui + 1}</small>
+              <small>${tr("Unit {n}", { n: ui + 1 })}</small>
               <h2>${esc(u.title)}</h2>
               <p>${esc(u.desc)}</p>
-              <span class="lv">${esc(u.lv)}</span>
+              <span class="lv">${esc(u.alt)}</span>
             </div>
             <span class="unit-pct">${pct}%</span>
           </header>
@@ -361,8 +381,8 @@
       <section class="unit">
         <div class="path">
           <div class="node-wrap boss" style="--x:0px">
-            <a class="node" href="#/exam" style="--p:${bestExam}"><span class="node-btn" style="--c:var(--purple)">EXAM</span></a>
-            <div class="node-label">Final boss: mock exam<small>Best score ${bestExam}%</small></div>
+            <a class="node" href="#/exam" style="--p:${bestExam}"><span class="node-btn" style="--c:var(--purple)">${tr("EXAM")}</span></a>
+            <div class="node-label">${tr("Final boss: mock exam")}<small>${tr("Best score {n}%", { n: bestExam })}</small></div>
           </div>
         </div>
       </section>`;
@@ -375,10 +395,10 @@
     const cls = p.best >= 80 ? "done" : "";
     return `
       <div class="node-wrap" style="--x:${x}px">
-        <a class="node ${cls} ${isNext ? "next" : ""}" href="#/topic/${t.id}" style="--p:${p.best}" aria-label="${esc(t.title)}">
+        <a class="node ${cls} ${isNext ? "next" : ""}" href="#/topic/${t.id}" style="--p:${p.best}" aria-label="${esc(t.title)}" data-badge="${tr("Start")}">
           <span class="node-btn" style="--c:${topicColor(t)}">${esc(t.abbr)}</span>
         </a>
-        <div class="node-label">${t.num}. ${esc(t.title)}<small class="lv">${esc(t.lv)}</small></div>
+        <div class="node-label">${t.num}. ${esc(t.title)}<small class="lv">${esc(t.alt)}</small></div>
         ${starsHtml(p.best)}
       </div>`;
   }
@@ -392,6 +412,9 @@
     return `<li><details open><summary>${esc(node.n)}${d}</summary><ul>${node.c.map(treeHtml).join("")}</ul></details></li>`;
   }
 
+  /** Glossary terms are stored as [english, latvian, meaning]; show the active language first. */
+  const termView = ([en, lv, d]) => (NET.lang === "lv" ? [lv, en, d] : [en, lv, d]);
+
   function viewTopic(id) {
     const t = T[id];
     if (!t) return go("#/");
@@ -403,90 +426,90 @@
     const a = t.anatomy;
 
     view.innerHTML = `
-      <a class="back" href="#/">${icon("back")} Learning path</a>
+      <a class="back" href="#/">${icon("back")} ${tr("Learning path")}</a>
 
       <section class="card hero" style="--c:${topicColor(t)}">
         <div class="hero-top">
           <div class="badge">${esc(t.abbr)}</div>
           <div>
-            <span class="kicker">Exam topic ${t.num}${unit ? ` · ${esc(unit.title)}` : ""}</span>
+            <span class="kicker">${tr("Exam topic {n}", { n: t.num })}${unit ? ` · ${esc(unit.title)}` : ""}</span>
             <h1>${esc(t.title)}</h1>
-            <div class="lv">${esc(t.lv)}</div>
+            <div class="lv">${esc(t.alt)}</div>
           </div>
         </div>
         <p class="summary">${esc(t.summary)}</p>
         <div class="chips">
-          ${t.layers.length === 7 ? `<span class="chip">All OSI layers</span>` : t.layers.map((n) => `<span class="chip layer L${n}">L${n} ${esc(NET.layers.find((l) => l.n === n).name)}</span>`).join("")}
+          ${t.layers.length === 7 ? `<span class="chip">${tr("All OSI layers")}</span>` : t.layers.map((n) => `<span class="chip layer L${n}">L${n} ${esc(NET.layers.find((l) => l.n === n).name)}</span>`).join("")}
         </div>
         <dl class="meta">
           <dt>TCP/IP</dt><dd>${esc(t.tcpip)}</dd>
           <dt>PDU</dt><dd>${esc(t.pdu)}</dd>
-          <dt>Progress</dt><dd>${p.runs ? `best ${p.best}% · ${p.runs} run${p.runs > 1 ? "s" : ""}` : "not started"} ${starsHtml(p.best)}</dd>
+          <dt>${tr("Progress")}</dt><dd>${p.runs ? tr("best {best}% · runs: {runs}", { best: p.best, runs: p.runs }) : tr("not started")} ${starsHtml(p.best)}</dd>
         </dl>
         <div class="actions">
-          <a class="btn" href="#/lesson/${id}">Start lesson</a>
-          <a class="btn btn-blue" href="#/practice/${id}">Practice all ${t.questions.length}</a>
-          <a class="btn btn-ghost" href="#/cards/${id}">Flashcards</a>
-          <a class="btn btn-ghost" href="${NET.videoUrl(t.video)}" target="_blank" rel="noopener">${icon("video")} PowerCert video</a>
+          <a class="btn" href="#/lesson/${id}">${tr("Start lesson")}</a>
+          <a class="btn btn-blue" href="#/practice/${id}">${tr("Practice all {n}", { n: t.questions.length })}</a>
+          <a class="btn btn-ghost" href="#/cards/${id}">${tr("Flashcards")}</a>
+          <a class="btn btn-ghost" href="${NET.videoUrl(t.video)}" target="_blank" rel="noopener">${icon("video")} ${tr("PowerCert video")}</a>
         </div>
       </section>
 
       <section class="section">
-        <h2>Anatomy</h2>
+        <h2>${tr("Anatomy")}</h2>
         <div class="anatomy">
-          <div class="card what"><h3><i>?</i>What is it</h3><p>${esc(a.what)}</p></div>
-          <div class="card why"><h3><i>!</i>Why it's used</h3><p>${esc(a.why)}</p></div>
-          <div class="card how"><h3><i>⚙</i>How it works</h3><p>${esc(a.how)}</p></div>
-          <div class="card where"><h3><i>⌖</i>Where it's used</h3><p>${esc(a.where)}</p></div>
+          <div class="card what"><h3><i>?</i>${tr("What is it")}</h3><p>${esc(a.what)}</p></div>
+          <div class="card why"><h3><i>!</i>${tr("Why it's used")}</h3><p>${esc(a.why)}</p></div>
+          <div class="card how"><h3><i>⚙</i>${tr("How it works")}</h3><p>${esc(a.how)}</p></div>
+          <div class="card where"><h3><i>⌖</i>${tr("Where it's used")}</h3><p>${esc(a.where)}</p></div>
         </div>
       </section>
 
       <section class="section">
-        <h2>Which layers?</h2>
+        <h2>${tr("Which layers?")}</h2>
         <div class="ladder">
           ${NET.layers.map((l) => `
             <div class="ladder-row ${t.layers.includes(l.n) ? "on" : ""}" style="--lc:var(--l${l.n})">
               <b>L${l.n}</b>
-              <span>${esc(l.name)} <span class="lv">· ${esc(l.lv)}</span></span>
+              <span>${esc(l.name)} <span class="lv">· ${esc(l.alt)}</span></span>
               <small>${esc(l.tcpip)}</small>
             </div>`).join("")}
         </div>
       </section>
 
       <section class="section">
-        <h2>Building blocks <span class="count">${t.parts.length}</span></h2>
+        <h2>${tr("Building blocks")} <span class="count">${t.parts.length}</span></h2>
         <div class="parts">
           ${t.parts.map(([n, d]) => `<div class="part"><strong>${esc(n)}</strong><span>${esc(d)}</span></div>`).join("")}
         </div>
       </section>
 
       <section class="section">
-        <h2>Key numbers</h2>
+        <h2>${tr("Key numbers")}</h2>
         <div class="numbers">
           ${t.numbers.map(([v, m]) => `<div class="number"><strong>${esc(v)}</strong><span>${esc(m)}</span></div>`).join("")}
         </div>
       </section>
 
       <section class="section">
-        <h2>Exam traps</h2>
+        <h2>${tr("Exam traps")}</h2>
         <ul class="traps">${t.traps.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
         ${t.mnemonic ? `<div class="mnemonic">${esc(t.mnemonic)}</div>` : ""}
       </section>
 
       <section class="section">
-        <h2>Concept map</h2>
+        <h2>${tr("Concept map")}</h2>
         <div class="card tree"><ul>${treeHtml(t.tree)}</ul></div>
       </section>
 
       <section class="section">
-        <h2>Key terms <span class="count">EN · LV</span></h2>
+        <h2>${tr("Key terms")} <span class="count">${NET.lang === "lv" ? "LV · EN" : "EN · LV"}</span></h2>
         <div class="terms">
-          ${t.terms.map(([en, lv, d]) => `<div class="term-row"><strong>${esc(en)}</strong><em>${esc(lv)}</em><span>${esc(d)}</span></div>`).join("")}
+          ${t.terms.map(termView).map(([main, other, d]) => `<div class="term-row"><strong>${esc(main)}</strong><em>${esc(other)}</em><span>${esc(d)}</span></div>`).join("")}
         </div>
       </section>
 
       <section class="section">
-        <h2>Connected topics</h2>
+        <h2>${tr("Connected topics")}</h2>
         <div class="chips">
           ${t.related.map((r) => T[r]).filter(Boolean).map((r) => `<a class="chip" href="#/topic/${r.id}">${r.num}. ${esc(r.title)}</a>`).join("")}
         </div>
@@ -494,7 +517,7 @@
 
       <div class="row stretch">
         ${prev ? `<a class="btn btn-ghost" href="#/topic/${prev.id}">‹ ${esc(prev.title)}</a>` : ""}
-        <a class="btn" href="#/lesson/${id}">Start lesson</a>
+        <a class="btn" href="#/lesson/${id}">${tr("Start lesson")}</a>
         ${next ? `<a class="btn btn-ghost" href="#/topic/${next.id}">${esc(next.title)} ›</a>` : ""}
       </div>`;
   }
@@ -502,14 +525,19 @@
   /* ======================================================================
      Question widgets
      ====================================================================== */
-  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9:]/g, "");
+  const norm = (s) =>
+    String(s)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9:]/g, "");
 
   function answerText(q) {
     switch (q.t) {
       case "mc":
         return q.o[q.a];
       case "tf":
-        return q.a ? "True" : "False";
+        return q.a ? tr("True") : tr("False");
       case "match":
         return q.p.map(([l, r]) => `${l} → ${r}`).join(" · ");
       case "order":
@@ -560,7 +588,7 @@
   const Widgets = {
     mc: (q, onChange) => choiceWidget(q.o, q.a, onChange),
 
-    tf: (q, onChange) => choiceWidget(["True", "False"], q.a ? 0 : 1, onChange, { shuffleIt: false, cls: "tf" }),
+    tf: (q, onChange) => choiceWidget([tr("True"), tr("False")], q.a ? 0 : 1, onChange, { shuffleIt: false, cls: "tf" }),
 
     match(q, onChange) {
       const pairs = q.p.map(([l, r], i) => ({ l, r, i }));
@@ -632,8 +660,8 @@
       const ans = [];
       let locked = false;
       const node = el(`<div class="order ${vertical ? "vertical" : ""}">
-        <div class="order-ans" aria-label="Your answer"></div>
-        <div class="order-hint">${vertical ? "Tap the steps in the right order. Tap a placed step to remove it." : "Tap to build the sequence."}</div>
+        <div class="order-ans" aria-label="${tr("Your answer")}"></div>
+        <div class="order-hint">${vertical ? tr("Tap the steps in the right order. Tap a placed step to remove it.") : tr("Tap to build the sequence.")}</div>
         <div class="order-pool"></div>
       </div>`);
       const ansEl = $(".order-ans", node);
@@ -709,7 +737,7 @@
     type(q, onChange) {
       const node = el(`<div class="type">
         <input class="type-input ${q.mono ? "mono" : ""}" type="text" autocomplete="off" autocapitalize="off"
-          autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(q.ph || "Type your answer")}" aria-label="Your answer">
+          autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${esc(q.ph || tr("Type your answer"))}" aria-label="${tr("Your answer")}">
       </div>`);
       const input = $("input", node);
       input.addEventListener("input", onChange);
@@ -726,12 +754,12 @@
   };
 
   const LABEL = {
-    mc: "Choose the answer",
-    tf: "True or false?",
-    match: "Tap the matching pairs",
-    order: "Put in order",
-    sort: "Sort them",
-    type: "Type the answer"
+    mc: tr("Choose the answer"),
+    tf: tr("True or false?"),
+    match: tr("Tap the matching pairs"),
+    order: tr("Put in order"),
+    sort: tr("Sort them"),
+    type: tr("Type the answer")
   };
 
   /* ======================================================================
@@ -754,7 +782,7 @@
     view.innerHTML = `
       <div class="lesson">
         <div class="lesson-top">
-          <button class="icon-btn" data-quit aria-label="Quit">${icon("close")}</button>
+          <button class="icon-btn" data-quit aria-label="${tr("Quit")}">${icon("close")}</button>
           <div class="progress"><i></i></div>
           <span class="pill" data-count></span>
         </div>
@@ -762,7 +790,7 @@
         <div class="lesson-foot" data-foot>
           <div class="foot-inner">
             <div class="foot-msg" data-msg aria-live="polite"></div>
-            <button class="btn btn-block" data-action disabled>Check</button>
+            <button class="btn btn-block" data-action disabled>${tr("Check")}</button>
           </div>
         </div>
       </div>`;
@@ -775,7 +803,7 @@
     const count = $("[data-count]");
 
     $("[data-quit]").onclick = () => {
-      if (done === 0 || confirm("Quit now? Progress in this session will be lost.")) go(exitTo);
+      if (done === 0 || confirm(tr("Quit now? Progress in this session will be lost."))) go(exitTo);
     };
 
     const updateBar = () => {
@@ -791,8 +819,8 @@
       const t = T[q.topic];
       widget = Widgets[q.t](q, onChange);
       const card = el(`<div class="fade-in q-${q.t}">
-        <div class="q-tag ${cur.tries ? "redo" : ""}">${cur.tries ? "Previous mistake" : LABEL[q.t]}${
-          combo >= 3 && !exam ? ` · <span class="combo">${combo} in a row!</span>` : ""
+        <div class="q-tag ${cur.tries ? "redo" : ""}">${cur.tries ? tr("Previous mistake") : LABEL[q.t]}${
+          combo >= 3 && !exam ? ` · <span class="combo">${tr("{n} in a row!", { n: combo })}</span>` : ""
         }</div>
         <h2 class="q-title">${esc(q.q)}</h2>
         ${mode !== "lesson" ? `<div class="q-topic">${t.num}. ${esc(t.title)}</div>` : ""}
@@ -801,7 +829,7 @@
       body.replaceChildren(card);
       foot.className = "lesson-foot";
       msg.innerHTML = "";
-      btn.textContent = exam ? "Next" : "Check";
+      btn.textContent = exam ? tr("Next") : tr("Check");
       btn.disabled = !widget.ready();
       if (widget.focus) widget.focus();
       window.scrollTo(0, 0);
@@ -841,11 +869,11 @@
       Sound.play(ok ? "ok" : "bad");
       widget.reveal(ok);
       foot.className = `lesson-foot ${ok ? "ok" : "bad"}`;
-      const praise = pick(["Nice!", "Correct!", "Great job!", "Excellent!", "You got it!"]);
+      const praise = tr(pick(["Nice!", "Correct!", "Great job!", "Excellent!", "You got it!"]));
       msg.innerHTML = ok
         ? `<h3>${icon("check")} ${praise}</h3>${q.x ? `<p>${esc(q.x)}</p>` : ""}`
-        : `<h3>Correct answer:</h3><p class="answer">${esc(answerText(q))}</p>${q.x ? `<p>${esc(q.x)}</p>` : ""}`;
-      btn.textContent = "Continue";
+        : `<h3>${tr("Correct answer:")}</h3><p class="answer">${esc(answerText(q))}</p>${q.x ? `<p>${esc(q.x)}</p>` : ""}`;
+      btn.textContent = tr("Continue");
       btn.disabled = false;
     }
 
@@ -929,18 +957,18 @@
         addXp(xp);
         const next = TOPICS[TOPICS.indexOf(t) + 1];
         resultScreen({
-          title: pct === 100 ? "Perfect lesson!" : pct >= 80 ? "Lesson complete!" : "Good effort!",
-          subtitle: `${t.num}. ${t.title}${newStars ? " · new star earned!" : ""}`,
+          title: pct === 100 ? tr("Perfect lesson!") : pct >= 80 ? tr("Lesson complete!") : tr("Good effort!"),
+          subtitle: `${t.num}. ${t.title}${newStars ? ` · ${tr("new star earned!")}` : ""}`,
           stats: [
-            ["Total XP", `+${xp}`, "var(--yellow)"],
-            ["Accuracy", `${pct}%`, "var(--green)"],
-            ["Time", fmtTime(r.ms), "var(--blue)"]
+            [tr("Total XP"), `+${xp}`, "var(--yellow)"],
+            [tr("Accuracy"), `${pct}%`, "var(--green)"],
+            [tr("Time"), fmtTime(r.ms), "var(--blue)"]
           ],
           extra: `<div>${starsHtml(p.best)}</div>`,
           actions: [
-            next ? [`Next: ${next.title}`, `#/topic/${next.id}`] : ["Take the mock exam", "#/exam"],
-            ["Try again", location.hash, "btn-ghost"],
-            ["Back to topic", `#/topic/${id}`, "btn-ghost"]
+            next ? [tr("Next: {title}", { title: next.title }), `#/topic/${next.id}`] : [tr("Take the mock exam"), "#/exam"],
+            [tr("Try again"), location.hash, "btn-ghost"],
+            [tr("Back to topic"), `#/topic/${id}`, "btn-ghost"]
           ]
         });
       }
@@ -952,11 +980,11 @@
     const ids = Store.s.mistakes.filter((id) => QBYID[id]);
     if (!ids.length) {
       view.innerHTML = `
-        <a class="back" href="#/">${icon("back")} Learning path</a>
+        <a class="back" href="#/">${icon("back")} ${tr("Learning path")}</a>
         <div class="card empty">
-          <h1>No mistakes to fix</h1>
-          <p>Questions you answer wrong are collected here so you can practice them again.</p>
-          <a class="btn" href="#/">Go learn something</a>
+          <h1>${tr("No mistakes to fix")}</h1>
+          <p>${tr("Questions you answer wrong are collected here so you can practice them again.")}</p>
+          <a class="btn" href="#/">${tr("Go learn something")}</a>
         </div>`;
       return;
     }
@@ -967,17 +995,18 @@
       onDone(r) {
         const xp = r.correct * 2 + 5;
         addXp(xp);
+        const left = Store.s.mistakes.length;
         resultScreen({
-          title: "Review done!",
-          subtitle: `${Store.s.mistakes.length} question${Store.s.mistakes.length === 1 ? "" : "s"} left in your mistake bank`,
+          title: tr("Review done!"),
+          subtitle: left === 1 ? tr("1 question left in your mistake bank") : tr("{n} questions left in your mistake bank", { n: left }),
           stats: [
-            ["Total XP", `+${xp}`, "var(--yellow)"],
-            ["Fixed", `${r.correct}/${r.total}`, "var(--green)"],
-            ["Time", fmtTime(r.ms), "var(--blue)"]
+            [tr("Total XP"), `+${xp}`, "var(--yellow)"],
+            [tr("Fixed"), `${r.correct}/${r.total}`, "var(--green)"],
+            [tr("Time"), fmtTime(r.ms), "var(--blue)"]
           ],
           actions: [
-            ...(Store.s.mistakes.length ? [["Review more", location.hash]] : []),
-            ["Learning path", "#/", "btn-ghost"]
+            ...(left ? [[tr("Review more"), location.hash]] : []),
+            [tr("Learning path"), "#/", "btn-ghost"]
           ]
         });
       }
@@ -991,29 +1020,29 @@
     const hist = Store.s.exams.slice(-6).reverse();
     const best = Store.s.exams.reduce((m, e) => Math.max(m, e.pct), 0);
     view.innerHTML = `
-      <h1>Mock exam</h1>
-      <p class="muted">Mixed questions from all ${TOPICS.length} exam topics. No hints until the end. Then you get your score,
-        a per-topic breakdown and explanations for everything you missed. Best score so far: <strong>${best}%</strong>.</p>
+      <h1>${tr("Mock exam")}</h1>
+      <p class="muted">${tr("Mixed questions from all {n} exam topics. No hints until the end. Then you get your score, a per-topic breakdown and explanations for everything you missed.", { n: TOPICS.length })}
+        ${tr("Best score so far:")} <strong>${best}%</strong>.</p>
       <div class="games">
         ${[
-          [15, "Quick check", "About 5 minutes. Good for a daily warm-up.", "var(--green)"],
-          [30, "Standard exam", "Every topic at least once.", "var(--blue)"],
-          [60, "Marathon", "Deep coverage of all topics.", "var(--purple)"]
+          [15, tr("Quick check"), tr("About 5 minutes. Good for a daily warm-up."), "var(--green)"],
+          [30, tr("Standard exam"), tr("Every topic at least once."), "var(--blue)"],
+          [60, tr("Marathon"), tr("Deep coverage of all topics."), "var(--purple)"]
         ].map(([n, title, d, c]) => `
           <a class="card game-card" href="#/exam/${n}" style="--c:${c}">
             <div class="gicon">${n}</div>
             <h3>${title}</h3>
             <p>${d}</p>
-            <span class="btn btn-sm" style="--c:${c};--cd:color-mix(in srgb, ${c} 70%, #000)">Start</span>
+            <span class="btn btn-sm" style="--c:${c};--cd:color-mix(in srgb, ${c} 70%, #000)">${tr("Start")}</span>
           </a>`).join("")}
       </div>
       ${hist.length ? `
         <section class="section">
-          <h2>Recent attempts</h2>
+          <h2>${tr("Recent attempts")}</h2>
           <div class="card bars">
             ${hist.map((e) => `
               <div class="bar-row">
-                <span>${new Date(e.d).toLocaleDateString()} · ${e.n} questions</span>
+                <span>${new Date(e.d).toLocaleDateString(NET.lang)} · ${tr("{n} questions", { n: e.n })}</span>
                 <div class="bar ${e.pct < 60 ? "low" : e.pct < 80 ? "mid" : ""}"><i style="width:${e.pct}%"></i></div>
                 <strong>${e.pct}%</strong>
               </div>`).join("")}
@@ -1049,11 +1078,11 @@
           .map(([id, b]) => ({ t: T[id], pct: Math.round((b.ok / b.n) * 100), ...b }))
           .sort((a, b) => a.pct - b.pct);
         const wrong = r.answered.filter((a) => !a.ok);
-        const grade = pct >= 90 ? "Excellent!" : pct >= 75 ? "Good job!" : pct >= 60 ? "Passed!" : "Keep practising";
+        const grade = tr(pct >= 90 ? "Excellent!" : pct >= 75 ? "Good job!" : pct >= 60 ? "Passed!" : "Keep practising");
 
         const extra = `
           <div class="card result-extra">
-            <h3>By topic</h3>
+            <h3>${tr("By topic")}</h3>
             <div class="bars">
               ${rows.map((x) => `
                 <div class="bar-row">
@@ -1065,13 +1094,13 @@
           </div>
           ${wrong.length ? `
             <div class="result-extra">
-              <h3>What you missed</h3>
+              <h3>${tr("What you missed")}</h3>
               <div class="review-list">
                 ${wrong.map(({ q }) => `
                   <div class="card review-item">
                     <span class="kicker">${T[q.topic].num}. ${esc(T[q.topic].title)}</span>
                     <strong>${esc(q.q)}</strong>
-                    <p><b>Answer:</b> ${esc(answerText(q))}</p>
+                    <p><b>${tr("Answer:")}</b> ${esc(answerText(q))}</p>
                     ${q.x ? `<p class="muted">${esc(q.x)}</p>` : ""}
                   </div>`).join("")}
               </div>
@@ -1079,17 +1108,17 @@
 
         resultScreen({
           title: grade,
-          subtitle: `You scored ${pct}% (${r.correct}/${r.total})`,
+          subtitle: tr("You scored {pct}% ({correct}/{total})", { pct, correct: r.correct, total: r.total }),
           stats: [
-            ["Score", `${pct}%`, pct >= 60 ? "var(--green)" : "var(--red)"],
+            [tr("Score"), `${pct}%`, pct >= 60 ? "var(--green)" : "var(--red)"],
             ["XP", `+${r.correct * 2}`, "var(--yellow)"],
-            ["Time", fmtTime(r.ms), "var(--blue)"]
+            [tr("Time"), fmtTime(r.ms), "var(--blue)"]
           ],
           extra,
           actions: [
-            ...(wrong.length ? [["Practice my mistakes", "#/review"]] : []),
-            ["New exam", location.hash, "btn-ghost"],
-            ["Done", "#/exam", "btn-ghost"]
+            ...(wrong.length ? [[tr("Practice my mistakes"), "#/review"]] : []),
+            [tr("New exam"), location.hash, "btn-ghost"],
+            [tr("Done"), "#/exam", "btn-ghost"]
           ]
         });
       }
@@ -1102,28 +1131,29 @@
   function viewCards(id) {
     const t = T[id];
     if (!t) return go("#/");
-    let cards = [...t.terms];
+    let cards = t.terms.map(termView);
     let i = 0;
+    const [frontLabel, backLabel] = NET.lang === "lv" ? ["Latviski", "English · nozīme"] : ["English", "Latviski · meaning"];
 
     const render = () => {
-      const [en, lv, d] = cards[i];
+      const [main, other, d] = cards[i];
       view.innerHTML = `
         <a class="back" href="#/topic/${id}">${icon("back")} ${esc(t.title)}</a>
-        <h1>Flashcards</h1>
-        <p class="muted">Tap the card to flip it. Card ${i + 1} of ${cards.length}.</p>
+        <h1>${tr("Flashcards")}</h1>
+        <p class="muted">${tr("Tap the card to flip it. Card {i} of {n}.", { i: i + 1, n: cards.length })}</p>
         <div class="flash-wrap">
-          <div class="flash" tabindex="0" role="button" aria-label="Flip card">
-            <div class="flash-face front"><small>English</small><strong>${esc(en)}</strong><span class="muted">Tap to reveal</span></div>
-            <div class="flash-face back"><small>Latviski · meaning</small><em>${esc(lv)}</em><span>${esc(d)}</span></div>
+          <div class="flash" tabindex="0" role="button" aria-label="${tr("Flip card")}">
+            <div class="flash-face front"><small>${frontLabel}</small><strong>${esc(main)}</strong><span class="muted">${tr("Tap to reveal")}</span></div>
+            <div class="flash-face back"><small>${backLabel}</small><em>${esc(other)}</em><span>${esc(d)}</span></div>
           </div>
         </div>
         <div class="row stretch" style="margin-top:20px">
-          <button class="btn btn-ghost" data-prev ${i === 0 ? "disabled" : ""}>Prev</button>
-          <button class="btn btn-ghost" data-shuffle>Shuffle</button>
-          <button class="btn" data-next>${i === cards.length - 1 ? "Done" : "Next"}</button>
+          <button class="btn btn-ghost" data-prev ${i === 0 ? "disabled" : ""}>${tr("Prev")}</button>
+          <button class="btn btn-ghost" data-shuffle>${tr("Shuffle")}</button>
+          <button class="btn" data-next>${i === cards.length - 1 ? tr("Done") : tr("Next")}</button>
         </div>
         <div class="row stretch" style="margin-top:12px">
-          <a class="btn btn-blue" href="#/lesson/${id}">Start lesson</a>
+          <a class="btn btn-blue" href="#/lesson/${id}">${tr("Start lesson")}</a>
         </div>`;
       const card = $(".flash");
       const flip = () => card.classList.toggle("flipped");
@@ -1157,25 +1187,28 @@
   }
 
   function viewGlossary() {
-    const all = TOPICS.flatMap((t) => t.terms.map(([en, lv, d]) => ({ en, lv, d, t })));
+    const all = TOPICS.flatMap((t) => t.terms.map((term) => {
+      const [main, other, d] = termView(term);
+      return { main, other, d, t, hay: norm(`${main} ${other} ${d}`) };
+    }));
     view.innerHTML = `
-      <a class="back" href="#/map">${icon("back")} Network map</a>
-      <h1>Glossary</h1>
-      <p class="muted">${all.length} terms in English and Latvian. Search in either language.</p>
-      <input class="search" type="search" placeholder="Search e.g. kadrs, NAT, sadursmju..." aria-label="Search terms">
+      <a class="back" href="#/map">${icon("back")} ${tr("Network map")}</a>
+      <h1>${tr("Glossary")}</h1>
+      <p class="muted">${tr("{n} terms in English and Latvian. Search in either language.", { n: all.length })}</p>
+      <input class="search" type="search" placeholder="${tr("Search e.g. kadrs, NAT, sadursmju...")}" aria-label="${tr("Search terms")}">
       <div class="terms" data-list style="margin-top:14px"></div>`;
     const list = $("[data-list]");
     const render = (qs) => {
-      const q = qs.trim().toLowerCase();
-      const hits = all.filter((x) => !q || `${x.en} ${x.lv} ${x.d}`.toLowerCase().includes(q));
+      const q = norm(qs);
+      const hits = all.filter((x) => !q || x.hay.includes(q));
       list.innerHTML = hits.length
         ? hits.map((x) => `
             <div class="term-row">
-              <strong>${esc(x.en)}</strong>
-              <em>${esc(x.lv)}</em>
+              <strong>${esc(x.main)}</strong>
+              <em>${esc(x.other)}</em>
               <span>${esc(x.d)} <a href="#/topic/${x.t.id}">${x.t.num}. ${esc(x.t.title)}</a></span>
             </div>`).join("")
-        : `<div class="empty">No terms match "${esc(qs)}".</div>`;
+        : `<div class="empty">${tr("No terms match \"{q}\".", { q: esc(qs) })}</div>`;
     };
     $(".search").addEventListener("input", (e) => render(e.target.value));
     render("");
@@ -1187,10 +1220,10 @@
   function viewMap() {
     const chip = (t) => `<a class="chip" href="#/topic/${t.id}">${t.num}. ${esc(t.title)}</a>`;
     const tcpBlocks = [
-      ["Application", 1, 3, "OSI 5-7"],
-      ["Transport", 4, 4, "OSI 4"],
-      ["Internet", 5, 5, "OSI 3"],
-      ["Network Access", 6, 7, "OSI 1-2"]
+      [tr("Application"), 1, 3, "OSI 5-7"],
+      [tr("Transport"), 4, 4, "OSI 4"],
+      [tr("Internet"), 5, 5, "OSI 3"],
+      [tr("Network Access"), 6, 7, "OSI 1-2"]
     ];
     const cross = [
       ["osi", "The frame for everything: defines the layers themselves."],
@@ -1199,7 +1232,7 @@
       ["web-flow", "A real page load that uses L3, L4, L6 and L7 together."],
       ["cisco-ios", "Configures the L2 switches and L3 routers."],
       ["security", "Threats and defences exist on every layer."]
-    ];
+    ].map(([id, why]) => [id, tr(why)]);
     const journey = [
       ["You type https://lu.lv", "The browser picks HTTPS on port 443 (application layer).", ["web-flow", "app-protocols"]],
       ["Find the IP address", "DNS checks its cache, then asks over UDP 53 or DoH.", ["dns", "udp"]],
@@ -1210,15 +1243,14 @@
       ["Cross the switch", "The switch forwards the frame using its MAC table.", ["switching", "ethernet"]],
       ["Over the wire or air", "Bits travel as electrical pulses, light or radio.", ["twisted-pair", "fiber", "wireless"]],
       ["Server unwraps", "Decapsulation up to port 443, then HTML/CSS comes back.", ["encapsulation"]]
-    ];
+    ].map(([h, p, ids]) => [tr(h), tr(p), ids]);
 
     view.innerHTML = `
-      <h1>Network map</h1>
-      <p class="muted">How every exam topic fits together. Read it bottom-up the way data is sent onto the wire, or top-down
-        the way a user experiences the network. Tap any topic to open it.</p>
+      <h1>${tr("Network map")}</h1>
+      <p class="muted">${tr("How every exam topic fits together. Read it bottom-up the way data is sent onto the wire, or top-down the way a user experiences the network. Tap any topic to open it.")}</p>
 
       <section class="section">
-        <h2>OSI ↔ TCP/IP, with every topic placed</h2>
+        <h2>${tr("OSI ↔ TCP/IP, with every topic placed")}</h2>
         <div class="osi-map">
           ${tcpBlocks.map(([name, a, b, sub]) => `<div class="osi-tcp" style="grid-column:1;grid-row:${a} / ${b + 1}"><div>${name}<small>${sub}</small></div></div>`).join("")}
           ${NET.layers.map((l, r) => {
@@ -1228,13 +1260,13 @@
                 <div class="osi-num">L${l.n}</div>
                 <div>
                   <span class="osi-tcp-inline">TCP/IP: ${esc(l.tcpip)}</span>
-                  <h3>${esc(l.name)} <span class="lv">${esc(l.lv)}</span></h3>
+                  <h3>${esc(l.name)} <span class="lv">${esc(l.alt)}</span></h3>
                   <div class="osi-role">${esc(l.role)}</div>
                   <dl class="osi-facts">
                     <dt>PDU</dt><dd>${esc(l.pdu)}</dd>
-                    <dt>Addressing</dt><dd>${esc(l.address)}</dd>
-                    <dt>Devices</dt><dd>${esc(l.devices.join(", "))}</dd>
-                    <dt>Protocols</dt><dd>${esc(l.protocols.join(", "))}</dd>
+                    <dt>${tr("Addressing")}</dt><dd>${esc(l.address)}</dd>
+                    <dt>${tr("Devices")}</dt><dd>${esc(l.devices.join(", "))}</dd>
+                    <dt>${tr("Protocols")}</dt><dd>${esc(l.protocols.join(", "))}</dd>
                   </dl>
                   <div class="chips">${ts.map(chip).join("")}</div>
                 </div>
@@ -1244,14 +1276,14 @@
       </section>
 
       <section class="section">
-        <h2>Cross-layer topics</h2>
+        <h2>${tr("Cross-layer topics")}</h2>
         <div class="cross">
-          ${cross.map(([id, why]) => `<a class="card" href="#/topic/${id}"><span class="kicker">Topic ${T[id].num}</span><h3>${esc(T[id].title)}</h3><p class="muted" style="margin:0">${esc(why)}</p></a>`).join("")}
+          ${cross.map(([id, why]) => `<a class="card" href="#/topic/${id}"><span class="kicker">${tr("Topic {n}", { n: T[id].num })}</span><h3>${esc(T[id].title)}</h3><p class="muted" style="margin:0">${esc(why)}</p></a>`).join("")}
         </div>
       </section>
 
       <section class="section">
-        <h2>Follow one request through every topic</h2>
+        <h2>${tr("Follow one request through every topic")}</h2>
         <div class="card flow">
           ${journey.map(([h, p, ids]) => `
             <div class="flow-step">
@@ -1265,15 +1297,15 @@
       </section>
 
       <section class="section">
-        <h2>Units</h2>
+        <h2>${tr("Units")}</h2>
         <div class="card tree"><ul>
-          ${NET.units.map((u, i) => `<li><details open><summary>Unit ${i + 1}: ${esc(u.title)}</summary><ul>
-            ${u.topics.map((id) => `<li><a class="leaf" href="#/topic/${id}" style="text-decoration:none;color:inherit">${T[id].num}. ${esc(T[id].title)} <small>${esc(T[id].lv)}</small></a></li>`).join("")}
+          ${NET.units.map((u, i) => `<li><details open><summary>${tr("Unit {n}", { n: i + 1 })}: ${esc(u.title)}</summary><ul>
+            ${u.topics.map((id) => `<li><a class="leaf" href="#/topic/${id}" style="text-decoration:none;color:inherit">${T[id].num}. ${esc(T[id].title)} <small class="lv">${esc(T[id].alt)}</small></a></li>`).join("")}
           </ul></details></li>`).join("")}
         </ul></div>
       </section>
 
-      <a class="btn btn-blue btn-block" href="#/glossary">Open the EN / LV glossary</a>`;
+      <a class="btn btn-blue btn-block" href="#/glossary">${tr("Open the EN / LV glossary")}</a>`;
   }
 
   /* ======================================================================
@@ -1304,9 +1336,8 @@
   function viewArcade() {
     const games = NET.arcade.games;
     view.innerHTML = `
-      <h1>Arcade</h1>
-      <p class="muted">Short mini-games that drill the facts you need to recall fast: binary, ports, layers, addresses,
-        switching logic and real Cisco IOS commands.</p>
+      <h1>${tr("Arcade")}</h1>
+      <p class="muted">${tr("Short mini-games that drill the facts you need to recall fast: binary, ports, layers, addresses, switching logic and real Cisco IOS commands.")}</p>
       <div class="games">
         ${games.map((g) => {
           const best = arcadeApi.getBest(g.id);
@@ -1315,7 +1346,7 @@
               <div class="gicon">${esc(g.icon)}</div>
               <h3>${esc(g.title)}</h3>
               <p>${esc(g.desc)}</p>
-              <span class="best">${g.kind === "custom" ? (best ? "Completed ✓" : "Not completed yet") : best ? `Best: ${best}` : "No score yet"}</span>
+              <span class="best">${g.kind === "custom" ? (best ? tr("Completed ✓") : tr("Not completed yet")) : best ? tr("Best: {n}", { n: best }) : tr("No score yet")}</span>
               <div class="chips">${g.topics.map((id) => `<span class="chip">${T[id].num}. ${esc(T[id].title)}</span>`).join("")}</div>
             </a>`;
         }).join("")}
@@ -1345,25 +1376,25 @@
         <div class="profile-head">
           <div class="avatar">${lv.level}</div>
           <div style="flex:1">
-            <span class="kicker">Level ${lv.level}</span>
-            <h1 style="margin:0">Network apprentice</h1>
+            <span class="kicker">${tr("Level {n}", { n: lv.level })}</span>
+            <h1 style="margin:0">${tr("Network apprentice")}</h1>
             <div class="level-bar"><i style="width:${lv.pct}%"></i></div>
-            <small class="muted">${lv.toNext} XP to level ${lv.level + 1}</small>
+            <small class="muted">${tr("{xp} XP to level {n}", { xp: lv.toNext, n: lv.level + 1 })}</small>
           </div>
         </div>
       </section>
 
       <section class="section">
         <div class="kpis">
-          <div class="card kpi" style="color:var(--orange)">${icon("flame")}<div><strong>${streakNow()}</strong><span>Day streak</span></div></div>
-          <div class="card kpi" style="color:var(--yellow-d)">${icon("bolt")}<div><strong>${s.xp}</strong><span>Total XP</span></div></div>
-          <div class="card kpi" style="color:var(--green)">${icon("learn")}<div><strong>${mastered}/${TOPICS.length}</strong><span>Topics mastered</span></div></div>
-          <div class="card kpi" style="color:var(--purple-d)">${icon("exam")}<div><strong>${bestExam}%</strong><span>Best exam</span></div></div>
+          <div class="card kpi" style="color:var(--orange)">${icon("flame")}<div><strong>${streakNow()}</strong><span>${tr("Day streak")}</span></div></div>
+          <div class="card kpi" style="color:var(--yellow-d)">${icon("bolt")}<div><strong>${s.xp}</strong><span>${tr("Total XP")}</span></div></div>
+          <div class="card kpi" style="color:var(--green)">${icon("learn")}<div><strong>${mastered}/${TOPICS.length}</strong><span>${tr("Topics mastered")}</span></div></div>
+          <div class="card kpi" style="color:var(--purple-d)">${icon("exam")}<div><strong>${bestExam}%</strong><span>${tr("Best exam")}</span></div></div>
         </div>
       </section>
 
       <section class="section">
-        <h2>Topic progress</h2>
+        <h2>${tr("Topic progress")}</h2>
         <div class="card bars">
           ${TOPICS.map((t) => {
             const p = prog(t.id).best;
@@ -1371,28 +1402,30 @@
           }).join("")}
         </div>
         <div class="row stretch" style="margin-top:12px">
-          <a class="btn btn-blue" href="#/review">Fix ${s.mistakes.length} mistake${s.mistakes.length === 1 ? "" : "s"}</a>
-          <a class="btn btn-ghost" href="#/glossary">Glossary</a>
+          <a class="btn btn-blue" href="#/review">${tr("Fix mistakes")} (${s.mistakes.length})</a>
+          <a class="btn btn-ghost" href="#/glossary">${tr("Glossary")}</a>
         </div>
       </section>
 
       <section class="section">
-        <h2>Settings</h2>
+        <h2>${tr("Settings")}</h2>
         <div class="card">
-          <div class="setting"><div><strong>Theme</strong><span>Follows your device by default</span></div>
-            ${seg("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], s.settings.theme)}</div>
-          <div class="setting"><div><strong>Daily goal</strong><span>XP per day</span></div>
+          <div class="setting"><div><strong>${tr("Language")}</strong><span>${tr("Interface, lessons and games")}</span></div>
+            <div class="seg-ctl lang-set">${NET.langs.map((l) => `<button data-lang="${l}" class="${l === NET.lang ? "on" : ""}">${LANG_NAMES[l]}</button>`).join("")}</div></div>
+          <div class="setting"><div><strong>${tr("Theme")}</strong><span>${tr("Follows your device by default")}</span></div>
+            ${seg("theme", [["auto", tr("Auto")], ["light", tr("Light")], ["dark", tr("Dark")]], s.settings.theme)}</div>
+          <div class="setting"><div><strong>${tr("Daily goal")}</strong><span>${tr("XP per day")}</span></div>
             ${seg("goal", [[20, "20"], [50, "50"], [100, "100"]], s.goal)}</div>
-          <div class="setting"><div><strong>Latvian terms</strong><span>Show exam terminology in Latvian</span></div>
+          <div class="setting"><div><strong>${tr("Latvian terms")}</strong><span>${tr("Show exam terminology in Latvian")}</span></div>
             <label class="switch"><input type="checkbox" data-toggle="lv" ${s.settings.lv ? "checked" : ""}><span></span></label></div>
-          <div class="setting"><div><strong>Sound effects</strong><span>Feedback sounds in lessons and games</span></div>
+          <div class="setting"><div><strong>${tr("Sound effects")}</strong><span>${tr("Feedback sounds in lessons and games")}</span></div>
             <label class="switch"><input type="checkbox" data-toggle="sound" ${s.settings.sound ? "checked" : ""}><span></span></label></div>
-          <div class="setting"><div><strong>Reset progress</strong><span>Clears XP, stars, mistakes and scores on this device</span></div>
-            <button class="btn btn-red btn-sm" data-reset>Reset</button></div>
+          <div class="setting"><div><strong>${tr("Reset progress")}</strong><span>${tr("Clears XP, stars, mistakes and scores on this device")}</span></div>
+            <button class="btn btn-red btn-sm" data-reset>${tr("Reset")}</button></div>
         </div>
       </section>
 
-      <p class="muted" style="font-size:13px">Progress is saved in this browser only (localStorage). Video lessons:
+      <p class="muted" style="font-size:13px">${tr("Progress is saved in this browser only (localStorage). Video lessons:")}
         <a href="${NET.channel}" target="_blank" rel="noopener">PowerCert Animated Videos</a>.</p>`;
 
     $$("[data-set]").forEach((g) =>
@@ -1415,13 +1448,13 @@
       })
     );
     $("[data-reset]").onclick = () => {
-      if (!confirm("Reset all progress on this device?")) return;
+      if (!confirm(tr("Reset all progress on this device?"))) return;
       const settings = s.settings;
       Store.s = defaults();
       Store.s.settings = settings;
       Store.save();
       renderStats();
-      toast("Progress reset");
+      toast(tr("Progress reset"));
       viewMe();
     };
   }
@@ -1430,9 +1463,18 @@
      Boot
      ====================================================================== */
   Store.load();
+  if (Store.s.settings.lang !== NET.lang) {
+    Store.s.settings.lang = NET.lang;
+    Store.save();
+  }
+  document.title = tr("NetLingo: learn networking");
   applySettings();
   renderShell();
   renderStats();
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lang]");
+    if (b) setLang(b.dataset.lang);
+  });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applySettings);
   window.addEventListener("hashchange", router);
   router();

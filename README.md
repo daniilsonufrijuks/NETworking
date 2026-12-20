@@ -16,7 +16,8 @@ Plain HTML/CSS/JS with no build step, so it runs directly on GitHub Pages and wo
 | **Map** | Every topic placed on the OSI ↔ TCP/IP model (PDU, addressing, devices, protocols per layer), cross-layer topics, and the path of one web request through every topic. |
 | **Arcade** | Binary Blitz, Hex Hop, Port Rush, Layer Drop, Address Sorter, IPv6 Squeeze, Switch Brain, TCP or UDP?, and a Cisco **IOS Terminal** simulator with missions. |
 | **Exam** | 15 / 30 / 60-question mock exams with a per-topic breakdown and explanations for every miss. |
-| **Me** | XP, levels, day streak, daily goal, mistake bank, theme (auto/light/dark), Latvian terms toggle, sound. |
+| **Me** | XP, levels, day streak, daily goal, mistake bank, language, theme (auto/light/dark), Latvian terms toggle, sound. |
+| **Languages** | English and Latvian (UI, all lessons, games and the IOS simulator). Switch with **EN / LV** in the header or in settings. |
 
 Progress is stored in the browser (`localStorage`), so there's no backend.
 
@@ -48,6 +49,8 @@ index.html              app shell
 css/styles.css          all styles (mobile-first, dark mode)
 js/data/units.js        units, OSI layer reference, video links
 js/data/topics-*.js     the 18 topics: anatomy, concept map, terms, questions
+js/i18n.js              language detection, NET.t() and content overlays
+js/locales/lv/          Latvian: ui.js (interface strings), units.js, topics-*.js
 js/arcade.js            timed mini-games and their runner
 js/ios-sim.js           Cisco IOS CLI simulator
 js/app.js               router, state, lesson engine, all views
@@ -67,3 +70,29 @@ Each topic in `js/data/topics-*.js` has a `questions` array. Supported question 
 ```
 
 Options are shuffled automatically, so for `mc` you can always put the correct answer first.
+
+## Localization
+
+English is the source language. The language is picked from `?lang=lv`, then the saved setting, then the browser's
+preferred languages; the choice is stored in `localStorage`.
+
+- **Interface strings** are wrapped in `tr("English text")`. Add the translation to `js/locales/<lang>/ui.js`
+  with the English text as the key. `{name}` placeholders must be kept. Missing keys fall back to English.
+- **Content** (units, layers, topics) is translated with overlays that mirror the English data:
+
+  ```js
+  Object.assign(NET.locale("lv").topics, {
+    dns: {
+      title: "DNS sistēma",
+      parts: [["Rekursīvais DNS", "..."], [, "only the description"]], // holes keep the English value
+      terms: [[, , "translated definition"]],                           // [en, lv, definition]
+      questions: [{ q: "...", o: ["...", "..."] }]                      // same order as the English questions
+    }
+  });
+  ```
+
+  Only strings are replaced and arrays merge by index, so translations can never change which answer is correct.
+  Accepted `type` answers are added to the English ones (e.g. `a: ["tilts"]`).
+
+To add a language: add its code to `LANGS` in `js/i18n.js` and `LANG_NAMES` in `js/app.js`, create
+`js/locales/<lang>/`, and add the new scripts to `index.html` before `js/arcade.js`.
